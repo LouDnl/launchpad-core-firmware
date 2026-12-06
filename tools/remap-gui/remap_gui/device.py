@@ -25,11 +25,13 @@ import mido
 from .config import Config, Mapping
 
 HEADER = [0x7D, 0x4C, 0x52]  # mido sysex data excludes F0/F7
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 3
+MIN_PROTOCOL_VERSION = 1
 BANKS = 3
 SLOTS = 100
 
 KIND_NONE, KIND_NOTE, KIND_CC, KIND_PROGRAM, KIND_BANK, KIND_NATIVE = range(6)
+KIND_CHANNEL_STEP, KIND_PROGRAM_STEP, KIND_CC_STEP = 6, 7, 8
 FLAG_TOGGLE = 0x01
 
 ENTRY_NONE = bytes(8)
@@ -54,6 +56,31 @@ def corefw_index(button: str) -> int:
     return (8 - row) * 10 + col + 1
 
 
+def signed7(value: int) -> int:
+    """Decode a signed 7-bit wire value."""
+    value &= 0x7F
+    return value - 128 if value & 0x40 else value
+
+
+def table_has_kinds(table: "Table", kinds: tuple[int, ...]) -> bool:
+    return any(e[0] in kinds for bank in table.banks for e in bank.values())
+
+
+def table_has_steps(table: "Table") -> bool:
+    return table_has_kinds(table, (KIND_CHANNEL_STEP, KIND_PROGRAM_STEP))
+
+
+def cc_step_spec(channel: int, cc: int, step_byte: int, limit: int) -> dict:
+    """Decode a KIND_CC_STEP entry into a config spec (explicit step, limit by sign)."""
+    step = signed7(step_byte)
+    spec = {"cc_step": cc, "channel": channel + 1, "step": step}
+    if step > 0 and limit != 127:
+        spec["max"] = limit
+    elif step < 0 and limit != 0:
+        spec["min"] = limit
+    return spec
+
+
 def color_byte(velocity: int) -> int:
     """Launchpad mk1 LED velocity (16*g + r + flags) -> remap colour byte (r | g<<2)."""
     red = velocity & 0x03
@@ -72,6 +99,12 @@ def encode_entry(m: Mapping, bank_of: dict[str, int]) -> bytes:
         return bytes([KIND_CC, flags, m.channel, m.number, m.on_value, m.off_value, on, off])
     if m.action == "program":
         return bytes([KIND_PROGRAM, 0, m.channel, m.number, 0, 0, on, off])
+    if m.action == "channel_step":
+        return bytes([KIND_CHANNEL_STEP, 0, 0, m.step & 0x7F, 0, 0, on, off])
+    if m.action == "program_step":
+        return bytes([KIND_PROGRAM_STEP, 0, m.channel, m.step & 0x7F, m.max_program, 0, on, off])
+    if m.action == "cc_step":
+        return bytes([KIND_CC_STEP, 0, m.channel, m.number, m.step & 0x7F, m.off_value, on, off])
     raise DeviceError(
         f"action {m.action!r} is not supported on the device (raw 'send' bytes and sysex "
         "only work with the computer-side remapper)"
@@ -172,8 +205,21 @@ class Link:
 
 def upload(table: Table, link: Link, log=print, retries: int = 3) -> None:
     info = link.info()
-    if info["protocol"] != PROTOCOL_VERSION:
-        raise DeviceError(f"device speaks remap protocol {info['protocol']}, tool speaks {PROTOCOL_VERSION}")
+    if not MIN_PROTOCOL_VERSION <= info["protocol"] <= PROTOCOL_VERSION:
+        raise DeviceError(
+            f"device speaks remap protocol {info['protocol']}, tool speaks "
+            f"{MIN_PROTOCOL_VERSION}..{PROTOCOL_VERSION}"
+        )
+    if info["protocol"] < 2 and table_has_steps(table):
+        raise DeviceError(
+            f"device firmware protocol {info['protocol']} does not support "
+            "channel_step/program_step; flash the updated CoreFW"
+        )
+    if info["protocol"] < 3 and table_has_kinds(table, (KIND_CC_STEP,)):
+        raise DeviceError(
+            f"device firmware protocol {info['protocol']} does not support "
+            "cc_step; flash the updated CoreFW"
+        )
     used = len(table.banks)
     for bank in range(BANKS):
         entries = table.banks[bank] if bank < used else {}

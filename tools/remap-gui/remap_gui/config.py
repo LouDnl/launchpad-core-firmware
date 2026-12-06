@@ -14,7 +14,7 @@ from . import launchpad as lp
 
 GLOBAL_SCOPE = "*"
 
-ACTION_KEYS = ("note", "cc", "program", "send", "page")
+ACTION_KEYS = ("note", "cc", "program", "send", "page", "channel_step", "program_step", "cc_step")
 MAPPING_KEYS = set(ACTION_KEYS) | {
     "channel",
     "velocity",
@@ -25,7 +25,14 @@ MAPPING_KEYS = set(ACTION_KEYS) | {
     "color",
     "off_color",
     "label",
+    "max",
+    "min",
+    "step",
 }
+STEP_ACTIONS = ("channel_step", "program_step")
+DEFAULT_CC_STEP_SIZE = 8
+STEP_FORBIDDEN_KEYS = ("value", "off_value", "mode", "release", "velocity")
+STEP_RANGE = {"channel_step": 15, "program_step": 63}
 LAYOUT_KEYS = {
     "type",
     "start",
@@ -48,6 +55,7 @@ SECTION_KEYS = {
         "default_color",
         "default_off_color",
         "middle_c_octave",
+        "cc_step_size",
     },
 }
 TOP_LEVEL_KEYS = set(SECTION_KEYS) | {"colors", "global", "pages"}
@@ -76,15 +84,26 @@ class Mapping:
     feedback_off_value: int = 0
     label: str = ""
     # Structured form, used to build the on-device (CoreFW Remap mode) table.
-    action: str = ""  # note | cc | program | send | page
+    action: str = ""  # note | cc | program | send | page | channel_step | program_step | cc_step
     channel: int = 0  # 0-based
     number: int = 0  # note / cc / program number
     on_value: int = 0  # note velocity or cc value
     off_value: int = 0  # cc off value
+    step: int = 0  # signed step for channel_step / program_step
+    max_program: int = 127  # program_step wraps 0..max_program
+    # cc_step: number = CC, step = signed step, off_value = limit (min or max by sign)
 
     def describe(self) -> str:
         if self.page:
             return f"page -> {self.page}"
+        if self.action == "channel_step":
+            return f"channel step {self.step:+d}"
+        if self.action == "cc_step":
+            key = "min" if self.step < 0 else "max"
+            return f"cc step CC{self.number} {self.step:+d} (ch {self.channel + 1}) {key} {self.off_value}"
+        if self.action == "program_step":
+            text = f"program step {self.step:+d} (ch {self.channel + 1})"
+            return text + (f" max {self.max_program}" if self.max_program != 127 else "")
         parts = [" ".join(m.hex() for m in self.on_msgs) or "-"]
         if self.off_msgs:
             parts.append("/ " + " ".join(m.hex() for m in self.off_msgs))
@@ -100,6 +119,7 @@ class Config:
     start_page: str = ""
     unmapped: str = "ignore"  # "ignore" | "passthrough"
     local_feedback: bool = True
+    cc_step_size: int = DEFAULT_CC_STEP_SIZE
     pages: dict[str, dict[str, Mapping]] = field(default_factory=dict)
     # (type, channel, number) -> [(scope, button, mapping)]
     feedback_index: dict[tuple[str, int, int], list[tuple[str, str, Mapping]]] = field(
@@ -127,6 +147,9 @@ class _Parser:
         self.default_channel = _int("output.channel", output.get("channel", 1), 1, 16) - 1
         self.middle_c_octave = _int(
             "behavior.middle_c_octave", behavior.get("middle_c_octave", 4), -2, 8
+        )
+        self.cc_step_size = _int(
+            "behavior.cc_step_size", behavior.get("cc_step_size", DEFAULT_CC_STEP_SIZE), 1, 63
         )
         self.colors = dict(lp.COLORS)
         for name, spec in data.get("colors", {}).items():
@@ -193,6 +216,18 @@ class _Parser:
         if len(actions) != 1:
             raise ConfigError(f"{where}: needs exactly one of {list(ACTION_KEYS)}, got {actions}")
         action = actions[0]
+        if "max" in spec and action not in ("program_step", "cc_step"):
+            raise ConfigError(f"{where}.max: only valid together with 'program_step' or 'cc_step'")
+        if "min" in spec and action != "cc_step":
+            raise ConfigError(f"{where}.min: only valid together with 'cc_step'")
+        if "step" in spec and action != "cc_step":
+            raise ConfigError(f"{where}.step: only valid together with 'cc_step'")
+        if action in STEP_ACTIONS or action == "cc_step":
+            bad = [k for k in STEP_FORBIDDEN_KEYS if k in spec]
+            if action == "channel_step" and "channel" in spec:
+                bad.append("channel")
+            if bad:
+                raise ConfigError(f"{where}: {action} does not accept {sorted(bad)}")
         ch = _int(f"{where}.channel", spec.get("channel", self.default_channel + 1), 1, 16) - 1
         mode = spec.get("mode", "momentary")
         if mode not in ("momentary", "toggle"):
@@ -230,6 +265,31 @@ class _Parser:
             n = _int(f"{where}.program", spec["program"], 0, 127)
             m.on_msgs = [mido.Message("program_change", channel=ch, program=n)]
             m.number = n
+        elif action in STEP_ACTIONS:
+            limit = STEP_RANGE[action]
+            step = _int(f"{where}.{action}", spec[action], -limit, limit)
+            if step == 0:
+                raise ConfigError(f"{where}.{action}: step must not be 0")
+            m.step = step
+            m.mode = "momentary"
+            if action == "program_step":
+                m.max_program = _int(f"{where}.max", spec.get("max", 127), 0, 127)
+        elif action == "cc_step":
+            m.number = _int(f"{where}.cc_step", spec["cc_step"], 0, 127)
+            step = _int(f"{where}.step", spec.get("step", self.cc_step_size), -63, 63)
+            if step == 0:
+                raise ConfigError(f"{where}.step: step must not be 0")
+            if step > 0 and "min" in spec:
+                raise ConfigError(f"{where}.min: only valid with a negative step")
+            if step < 0 and "max" in spec:
+                raise ConfigError(f"{where}.max: only valid with a positive step")
+            m.step = step
+            m.off_value = (
+                _int(f"{where}.max", spec.get("max", 127), 0, 127)
+                if step > 0
+                else _int(f"{where}.min", spec.get("min", 0), 0, 127)
+            )
+            m.mode = "momentary"
         elif action == "send":
             m.on_msgs = self.messages(f"{where}.send", spec["send"])
             m.off_msgs = self.messages(f"{where}.release", spec.get("release", []))
@@ -297,6 +357,7 @@ def parse(data: dict) -> Config:
     behavior = data.get("behavior", {})
 
     cfg = Config(
+        cc_step_size=p.cc_step_size,
         device_match=str(device.get("match", "Launchpad Mini")),
         port_name=str(output.get("name", "Launchpad Remap")),
         host_feedback=bool(output.get("feedback", True)),

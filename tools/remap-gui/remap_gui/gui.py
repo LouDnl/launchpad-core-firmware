@@ -19,10 +19,10 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import launchpad as lp
-from .config import Config, ConfigError, Mapping, parse
+from .config import DEFAULT_CC_STEP_SIZE, Config, ConfigError, Mapping, parse
 
 SECTIONS = ("device", "output", "behavior", "colors")
-ACTIONS = ("none", "note", "cc", "program", "page", "send")
+ACTIONS = ("none", "note", "cc", "program", "channel_step", "program_step", "cc_step", "page", "send")
 MODES = ("momentary", "toggle")
 
 CELL = 58
@@ -76,6 +76,10 @@ class Model:
             return [velocity & 0x03, (velocity >> 4) & 0x03]
         return velocity
 
+    def cc_step_size(self) -> int:
+        size = self.sections.get("behavior", {}).get("cc_step_size", DEFAULT_CC_STEP_SIZE)
+        return size if isinstance(size, int) and not isinstance(size, bool) else DEFAULT_CC_STEP_SIZE
+
     def mapping_to_spec(self, m: Mapping) -> dict:
         spec: dict = {}
         if m.page:
@@ -95,11 +99,27 @@ class Model:
         elif m.action == "program":
             spec["program"] = m.number
             spec["channel"] = m.channel + 1
+        elif m.action == "channel_step":
+            spec["channel_step"] = m.step
+        elif m.action == "program_step":
+            spec["program_step"] = m.step
+            spec["channel"] = m.channel + 1
+            if m.max_program != 127:
+                spec["max"] = m.max_program
+        elif m.action == "cc_step":
+            spec["cc_step"] = m.number
+            spec["channel"] = m.channel + 1
+            if m.step != self.cc_step_size():
+                spec["step"] = m.step
+            if m.step > 0 and m.off_value != 127:
+                spec["max"] = m.off_value
+            elif m.step < 0 and m.off_value != 0:
+                spec["min"] = m.off_value
         elif m.action == "send":
             spec["send"] = [x.hex() for x in m.on_msgs]
             if m.off_msgs:
                 spec["release"] = [x.hex() for x in m.off_msgs]
-        if m.mode == "toggle" and not m.page:
+        if m.mode == "toggle" and not m.page and m.action not in ("channel_step", "program_step", "cc_step"):
             spec["mode"] = "toggle"
         spec["color"] = self.color_spec(m.color)
         spec["off_color"] = self.color_spec(m.off_color)
@@ -206,7 +226,9 @@ def dump_toml(data: dict) -> str:
 # Device <-> model
 
 
-def specs_from_device(link, page_names: list[str], log=print) -> dict[str, dict[str, dict]]:
+def specs_from_device(
+    link, page_names: list[str], log=print, cc_step_size: int = DEFAULT_CC_STEP_SIZE
+) -> dict[str, dict[str, dict]]:
     from . import device
 
     slot_to_button = {device.corefw_index(b): b for b in lp.ALL_BUTTONS}
@@ -233,6 +255,16 @@ def specs_from_device(link, page_names: list[str], log=print) -> dict[str, dict[
                         **({"off_value": off} if off else {})}
             elif kind == device.KIND_PROGRAM:
                 spec = {"program": num, "channel": ch + 1}
+            elif kind == device.KIND_CHANNEL_STEP:
+                spec, toggle = {"channel_step": device.signed7(num)}, {}
+            elif kind == device.KIND_PROGRAM_STEP:
+                spec = {"program_step": device.signed7(num), "channel": ch + 1,
+                        **({"max": on} if on != 127 else {})}
+                toggle = {}
+            elif kind == device.KIND_CC_STEP:
+                spec, toggle = device.cc_step_spec(ch, num, on, off), {}
+                if spec["step"] == cc_step_size:
+                    del spec["step"]
             elif kind == device.KIND_BANK and num < device.BANKS:
                 spec, toggle = {"page": names[num]}, {}
             else:
@@ -276,6 +308,14 @@ def _summary(m: Mapping) -> tuple[str, str]:
     elif m.action == "program":
         main = f"PC {m.number}"
         sub.append(f"ch{m.channel + 1}")
+    elif m.action == "channel_step":
+        main = f"CH {m.step:+d}"
+    elif m.action == "program_step":
+        main = f"PC {m.step:+d}"
+        sub.append(f"ch{m.channel + 1}")
+    elif m.action == "cc_step":
+        main = f"CC{m.number} {m.step:+d}"
+        sub.append(f"ch{m.channel + 1}")
     elif m.action == "send":
         main = "RAW"
     else:
@@ -297,6 +337,8 @@ class Editor(ttk.Frame):
             "number": tk.StringVar(),
             "value": tk.StringVar(),
             "off_value": tk.StringVar(),
+            "step": tk.StringVar(),
+            "limit": tk.StringVar(),
             "page": tk.StringVar(),
             "send": tk.StringVar(),
             "release": tk.StringVar(),
@@ -312,9 +354,11 @@ class Editor(ttk.Frame):
         rows = [
             ("Action", "action", "combo", ACTIONS),
             ("Channel (1-16)", "channel", "spin", (1, 16)),
-            ("Note / CC / Program", "number", "entry", None),
-            ("Velocity / CC value", "value", "entry", None),
+            ("Note / CC / Program / Step", "number", "entry", None),
+            ("Velocity / CC value / Max program", "value", "entry", None),
             ("CC off value", "off_value", "entry", None),
+            ("CC step (blank = global)", "step", "entry", None),
+            ("CC step limit (min if step < 0, else max)", "limit", "entry", None),
             ("Switch to page", "page", "combo", ()),
             ("Send (hex, ';' between msgs)", "send", "entry", None),
             ("Release (hex)", "release", "entry", None),
@@ -365,6 +409,9 @@ class Editor(ttk.Frame):
             "note": {"channel", "number", "value", "mode", "color", "off_color", "label"},
             "cc": {"channel", "number", "value", "off_value", "mode", "color", "off_color", "label"},
             "program": {"channel", "number", "color", "off_color", "label"},
+            "channel_step": {"number", "color", "off_color", "label"},
+            "program_step": {"channel", "number", "value", "color", "off_color", "label"},
+            "cc_step": {"channel", "number", "step", "limit", "color", "off_color", "label"},
             "page": {"page", "color", "off_color", "label"},
             "send": {"send", "release", "mode", "color", "off_color", "label"},
         }[action]
@@ -381,17 +428,22 @@ class Editor(ttk.Frame):
         self.refresh_choices()
         spec = self.app.model.pages[self.app.page].get(button, {})
         v = self.vars
-        for key in ("number", "value", "off_value", "page", "send", "release", "label"):
+        for key in ("number", "value", "off_value", "step", "limit", "page", "send", "release", "label"):
             v[key].set("")
         v["channel"].set(str(spec.get("channel", self.app.model.sections.get("output", {}).get("channel", 1))))
         v["mode"].set(spec.get("mode", "momentary"))
         v["color"].set(_color_text(spec.get("color", "green")))
         v["off_color"].set(_color_text(spec.get("off_color", "off")))
         v["label"].set(spec.get("label", ""))
-        action = next((a for a in ("note", "cc", "program", "page", "send") if a in spec), "none")
+        action = next((a for a in ("note", "cc", "program", "channel_step", "program_step", "cc_step", "page", "send") if a in spec), "none")
         v["action"].set(action)
-        if action in ("note", "cc", "program"):
+        if action in ("note", "cc", "program", "channel_step", "program_step", "cc_step"):
             v["number"].set(str(spec[action]))
+        if action == "cc_step":
+            v["step"].set(str(spec.get("step", "")))
+            v["limit"].set(str(spec.get("min", spec.get("max", ""))))
+        if action == "program_step" and "max" in spec:
+            v["value"].set(str(spec["max"]))
         if action == "note" and "velocity" in spec:
             v["value"].set(str(spec["velocity"]))
         if action == "cc":
@@ -426,12 +478,23 @@ class Editor(ttk.Frame):
             except ValueError:
                 raise ValueError(f"{label} must be a number, got {text!r}") from None
 
-        if action in ("note", "cc", "program"):
+        if action in ("note", "cc", "program", "channel_step", "program_step", "cc_step"):
             text = v["number"].get().strip()
             if not text:
-                raise ValueError("enter a note / CC / program number")
+                raise ValueError("enter a note / CC / program number or step")
             spec[action] = int(text) if text.lstrip("-").isdigit() else text
-            spec["channel"] = num("channel", "channel")
+            if action != "channel_step":
+                spec["channel"] = num("channel", "channel")
+        if action == "cc_step":
+            step = num("step", "CC step")
+            if step is not None:
+                spec["step"] = step
+            limit = num("limit", "CC step limit")
+            if limit is not None:
+                negative = (step if step is not None else self.app.model.cc_step_size()) < 0
+                spec["min" if negative else "max"] = limit
+        if action == "program_step" and (mx := num("value", "max program")) is not None:
+            spec["max"] = mx
         if action == "note" and (vel := num("value", "velocity")) is not None:
             spec["velocity"] = vel
         if action == "cc":
@@ -529,6 +592,12 @@ class App:
         self.start_box = ttk.Combobox(top, textvariable=self.start_var, state="readonly", width=16)
         self.start_box.pack(side="left", padx=4)
         self.start_box.bind("<<ComboboxSelected>>", lambda e: self.set_start(self.start_var.get()))
+        ttk.Label(top, text="   CC step size:").pack(side="left")
+        self.ccsize_var = tk.StringVar()
+        ccsize = ttk.Entry(top, textvariable=self.ccsize_var, width=4)
+        ccsize.pack(side="left", padx=4)
+        ccsize.bind("<Return>", lambda e: self.set_cc_step_size())
+        ccsize.bind("<FocusOut>", lambda e: self.set_cc_step_size())
         ttk.Button(top, text="Upload to device", command=self.upload).pack(side="right")
         ttk.Button(top, text="Read from device", command=self.read_device).pack(side="right", padx=6)
 
@@ -706,6 +775,27 @@ class App:
     def set_start(self, name: str) -> None:
         self.change(lambda m: m.sections.setdefault("behavior", {}).__setitem__("start_page", name))
 
+    def set_cc_step_size(self) -> None:
+        text = self.ccsize_var.get().strip()
+        if text == str(self.model.cc_step_size()):
+            return
+        try:
+            size = int(text)
+        except ValueError:
+            messagebox.showerror("Invalid input", f"CC step size must be a number, got {text!r}",
+                                 parent=self.root)
+            self.ccsize_var.set(str(self.model.cc_step_size()))
+            return
+
+        def do(m: Model) -> None:
+            behavior = m.sections.setdefault("behavior", {})
+            if size == DEFAULT_CC_STEP_SIZE:
+                behavior.pop("cc_step_size", None)
+            else:
+                behavior["cc_step_size"] = size
+
+        self.change(do)
+
     # -- editing -----------------------------------------------------------
 
     def change(self, fn) -> None:
@@ -744,6 +834,7 @@ class App:
         self.page_var.set(self.page)
         self.start_box["values"] = names
         self.start_var.set(self.model.start_page())
+        self.ccsize_var.set(str(self.model.cc_step_size()))
         self.editor.refresh_choices()
         if self.selected:
             self.editor.load(self.selected)
@@ -866,11 +957,12 @@ class App:
             names = [cfg.start_page] + [p for p in cfg.pages if p != cfg.start_page]
         except ConfigError:
             names = []
+        size = self.model.cc_step_size()
 
         def work(log):
             link = device.Link()
             try:
-                return specs_from_device(link, names, log=log)
+                return specs_from_device(link, names, log=log, cc_step_size=size)
             finally:
                 link.close()
 

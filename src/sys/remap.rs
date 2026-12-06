@@ -42,7 +42,11 @@ use crate::sys::midi::MidiPort;
 pub const BANKS: usize = 3;
 pub const SLOTS: usize = 100;
 pub const ENTRY_BYTES: usize = 8;
-pub const PROTOCOL_VERSION: u8 = 1;
+pub const PROTOCOL_VERSION: u8 = 3;
+/// MIDI channels: one lit bit set and one program number per output channel.
+pub const CHANNELS: usize = 16;
+/// CC step value store size: channel + CC pairs tracked at once.
+pub const CC_SLOTS: usize = 32;
 
 pub const KIND_NONE: u8 = 0;
 pub const KIND_NOTE: u8 = 1;
@@ -50,7 +54,10 @@ pub const KIND_CC: u8 = 2;
 pub const KIND_PROGRAM: u8 = 3;
 pub const KIND_BANK: u8 = 4;
 pub const KIND_NATIVE: u8 = 5;
-const KIND_MAX: u8 = KIND_NATIVE;
+pub const KIND_CHANNEL_STEP: u8 = 6;
+pub const KIND_PROGRAM_STEP: u8 = 7;
+pub const KIND_CC_STEP: u8 = 8;
+const KIND_MAX: u8 = KIND_CC_STEP;
 
 pub const FLAG_TOGGLE: u8 = 0x01;
 
@@ -74,6 +81,15 @@ const FLASH_KEY2: u32 = 0xcdef_89ab;
 ///
 /// `color_on` / `color_off`: bits 0-1 red level, bits 2-3 green level (0..3),
 /// matching the mk1's red/green LEDs.
+///
+/// Step kinds: `number` is the signed step as 7-bit two's complement
+/// (+1 = 0x01, -1 = 0x7F). `KIND_PROGRAM_STEP`: `on_value` is the highest
+/// program, the step wraps within 0..=`on_value`.
+///
+/// `KIND_CC_STEP`: `number` is the CC, `on_value` the signed step (same
+/// encoding, +8 = 0x08, -8 = 0x78), `off_value` the limit: the highest value
+/// of a positive step, the lowest of a negative one. The value clamps at the
+/// limit and starts at 0.
 #[derive(Copy, Clone, Eq, PartialEq)]
 pub struct Entry {
     pub kind: u8,
@@ -128,6 +144,16 @@ impl Entry {
     pub fn is_toggle(&self) -> bool {
         self.flags & FLAG_TOGGLE != 0
     }
+
+    /// Signed step of a channel or program step entry.
+    pub fn step(&self) -> i8 {
+        signed7(self.number)
+    }
+}
+
+/// Sign-extend a 7-bit two's complement value.
+fn signed7(value: u8) -> i8 {
+    ((value << 1) as i8) >> 1
 }
 
 /// `staging_bank` is 0 when nothing is staged, otherwise 1 + bank. Zero init
@@ -145,8 +171,22 @@ pub struct State {
     staging: [Entry; SLOTS],
     staging_bank: u8,
     pub active: u8,
-    /// Lit / toggled bit per bank and slot (LED shows color_on when set).
-    lit: [[u32; 4]; BANKS],
+    /// Lit / toggled bit per output channel, bank and slot (LED shows
+    /// color_on when set).
+    lit: [[[u32; 4]; BANKS]; CHANNELS],
+    /// Device-wide channel offset 0..15, added to the channel of note, CC and
+    /// program entries. RAM only.
+    pub ch_offset: u8,
+    /// Current program per output channel. RAM only.
+    program: [u8; CHANNELS],
+    /// CC step value store, shared by all step buttons of a channel + CC
+    /// pair. Key: channel << 7 | CC. RAM only.
+    cc_key: [u16; CC_SLOTS],
+    /// Last value sent or received per store slot.
+    cc_value: [u8; CC_SLOTS],
+    /// Slots claimed: below `CC_SLOTS` the count of used slots, from there
+    /// on `CC_SLOTS` + the slot to reuse next (the oldest).
+    cc_next: u8,
     /// Bumped whenever the table or active bank changes; apps redraw on change.
     pub generation: u16,
 }
@@ -160,7 +200,12 @@ impl State {
             staging: [Entry::NONE; SLOTS],
             staging_bank: NO_BANK,
             active: 0,
-            lit: [[0; 4]; BANKS],
+            lit: [[[0; 4]; BANKS]; CHANNELS],
+            ch_offset: 0,
+            program: [0; CHANNELS],
+            cc_key: [0; CC_SLOTS],
+            cc_value: [0; CC_SLOTS],
+            cc_next: 0,
             generation: 0,
         }
     }
@@ -179,7 +224,10 @@ impl State {
                 self.valid[bank] && (0..SLOTS).any(|slot| flash_entry(bank, slot).kind != KIND_NONE);
         }
         self.staging_bank = NO_BANK;
-        self.lit = [[0; 4]; BANKS];
+        self.lit = [[[0; 4]; BANKS]; CHANNELS];
+        self.ch_offset = 0;
+        self.program = [0; CHANNELS];
+        self.cc_next = 0;
         self.loaded = true;
         self.bump();
     }
@@ -188,6 +236,8 @@ impl State {
         self.generation = self.generation.wrapping_add(1);
     }
 
+    // Keep out of line: called from many places, inlining costs flash.
+    #[inline(never)]
     pub fn entry(&self, bank: u8, slot: u8) -> Entry {
         let (b, s) = (bank as usize, slot as usize);
         if b >= BANKS || s >= SLOTS {
@@ -201,20 +251,112 @@ impl State {
         }
     }
 
-    pub fn is_lit(&self, bank: u8, slot: u8) -> bool {
-        let (b, s) = (bank as usize, slot as usize);
-        b < BANKS && s < SLOTS && self.lit[b][s / 32] & (1 << (s % 32)) != 0
+    pub fn is_lit(&self, ch: u8, bank: u8, slot: u8) -> bool {
+        let (c, b, s) = (ch as usize % CHANNELS, bank as usize, slot as usize);
+        b < BANKS && s < SLOTS && self.lit[c][b][s / 32] & (1 << (s % 32)) != 0
     }
 
-    pub fn set_lit(&mut self, bank: u8, slot: u8, on: bool) {
-        let (b, s) = (bank as usize, slot as usize);
+    pub fn set_lit(&mut self, ch: u8, bank: u8, slot: u8, on: bool) {
+        let (c, b, s) = (ch as usize % CHANNELS, bank as usize, slot as usize);
         if b < BANKS && s < SLOTS {
             if on {
-                self.lit[b][s / 32] |= 1 << (s % 32);
+                self.lit[c][b][s / 32] |= 1 << (s % 32);
             } else {
-                self.lit[b][s / 32] &= !(1 << (s % 32));
+                self.lit[c][b][s / 32] &= !(1 << (s % 32));
             }
         }
+    }
+
+    /// Output channel of `e` with the channel offset applied. Native, bank
+    /// and channel step entries keep their own channel.
+    pub fn channel(&self, e: &Entry) -> u8 {
+        match e.kind {
+            KIND_NOTE | KIND_CC | KIND_PROGRAM | KIND_PROGRAM_STEP | KIND_CC_STEP => {
+                (e.channel + self.ch_offset) & 0x0f
+            }
+            _ => e.channel,
+        }
+    }
+
+    /// Move the channel offset by `step`, wrapping within 0..15.
+    pub fn step_channel(&mut self, step: i8) {
+        self.ch_offset = self.ch_offset.wrapping_add(step as u8) & 0x0f;
+        self.bump();
+    }
+
+    pub fn program(&self, ch: u8) -> u8 {
+        self.program[ch as usize % CHANNELS]
+    }
+
+    pub fn set_program(&mut self, ch: u8, program: u8) {
+        let p = &mut self.program[ch as usize % CHANNELS];
+        if *p != program {
+            *p = program;
+            self.bump();
+        }
+    }
+
+    /// Move the program of `ch` by `step`, wrapping within 0..=`max`.
+    /// Returns the new program.
+    pub fn step_program(&mut self, ch: u8, step: i8, max: u8) -> u8 {
+        let program = (self.program(ch) as i16 + step as i16).rem_euclid(max as i16 + 1) as u8;
+        self.program[ch as usize % CHANNELS] = program;
+        self.bump();
+        program
+    }
+
+    /// Store slot of CC `cc` on `ch`. `alloc` claims a slot with value 0 when
+    /// the pair has none; a full store reuses the slot claimed longest ago.
+    #[inline(never)]
+    fn cc_slot(&mut self, ch: u8, cc: u8, alloc: bool) -> Option<&mut u8> {
+        let key = (ch as u16) << 7 | cc as u16;
+        let next = self.cc_next as usize;
+        // Scan the used slots only: the run-time count keeps the loop small.
+        let mut i = next.min(CC_SLOTS);
+        while i != 0 {
+            i -= 1;
+            if self.cc_key[i] == key {
+                return Some(&mut self.cc_value[i]);
+            }
+        }
+        if !alloc {
+            return None;
+        }
+        let i = next % CC_SLOTS;
+        self.cc_next = if next == 2 * CC_SLOTS - 1 { CC_SLOTS as u8 } else { next as u8 + 1 };
+        self.cc_key[i] = key;
+        self.cc_value[i] = 0;
+        Some(&mut self.cc_value[i])
+    }
+
+    /// Stored value of CC `cc` on `ch`, 0 when the pair is not tracked.
+    pub fn cc_value(&mut self, ch: u8, cc: u8) -> u8 {
+        self.cc_slot(ch, cc, false).map_or(0, |v| *v)
+    }
+
+    /// Update the stored value of CC `cc` on `ch`. Untracked pairs are
+    /// ignored: only a step button press claims a slot.
+    pub fn sync_cc(&mut self, ch: u8, cc: u8, value: u8) {
+        if let Some(v) = self.cc_slot(ch, cc, false) {
+            if *v != value {
+                *v = value;
+                self.bump();
+            }
+        }
+    }
+
+    /// Step the value of CC step entry `e` on `ch`, clamped at its limit.
+    /// Returns the new value.
+    pub fn step_cc(&mut self, ch: u8, e: &Entry) -> u8 {
+        let (step, limit) = (signed7(e.on_value) as i16, e.off_value as i16);
+        // Redraw even when the value stays at the limit (held colour).
+        self.bump();
+        let Some(v) = self.cc_slot(ch, e.number, true) else {
+            return 0;
+        };
+        let next = *v as i16 + step;
+        *v = if step < 0 { next.max(limit) } else { next.min(limit) } as u8;
+        *v
     }
 
     pub fn select_bank(&mut self, bank: u8) {
@@ -320,7 +462,9 @@ pub fn execute(port: MidiPort, data: &[u8]) -> bool {
                 with(|s| {
                     s.stage(bank);
                     s.staging[slot as usize] = entry;
-                    s.set_lit(bank, slot, false);
+                    for ch in 0..CHANNELS as u8 {
+                        s.set_lit(ch, bank, slot, false);
+                    }
                     s.bump();
                 });
             }
@@ -346,7 +490,9 @@ pub fn execute(port: MidiPort, data: &[u8]) -> bool {
                 with(|s| {
                     s.stage(bank);
                     s.staging = [Entry::NONE; SLOTS];
-                    s.lit[bank as usize] = [0; 4];
+                    for lit in s.lit.iter_mut() {
+                        lit[bank as usize] = [0; 4];
+                    }
                     s.bump();
                 });
             }

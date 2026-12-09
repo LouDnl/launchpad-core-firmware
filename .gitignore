@@ -21,3 +21,9 @@
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Python tooling
+.venv/
+.pytest_cache/
+*.egg-info/
+dump/

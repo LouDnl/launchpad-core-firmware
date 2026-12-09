@@ -161,7 +161,7 @@ class Link:
         if not oname or not iname:
             raise DeviceError(
                 "no CoreFW Launchpad MIDI port found (looking for 'MINI (MIDI)'); "
-                f"outputs: {outs}"
+                f"outputs: {outs}; use --port to pick one"
             )
         self.name = oname
         self.out = mido.open_output(oname)

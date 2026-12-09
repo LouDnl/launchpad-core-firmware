@@ -4,7 +4,7 @@
 Show the Launchpad layout per page, edit each button's mapping, import and
 export TOML configs, read and upload the on-device table (remap mode).
 
-Run: remap-gui.py [config.toml]
+Run: launchpad-remap gui [-c config.toml]
 """
 
 from __future__ import annotations
@@ -203,7 +203,7 @@ def _button_order(button: str) -> int:
 
 
 def dump_toml(data: dict) -> str:
-    out = ["# Launchpad Mini mk1 remap config (written by remap-gui)", ""]
+    out = ["# Launchpad Mini mk1 remap config (written by launchpad-remap gui)", ""]
     for section in SECTIONS:
         if data.get(section):
             out.append(f"[{section}]")
@@ -297,7 +297,7 @@ def _text_color(velocity: int) -> str:
 
 def _summary(m: Mapping) -> tuple[str, str]:
     if m.page:
-        return "> " + m.page[:7], ""
+        return "→ " + m.page[:7], ""
     sub = []
     if m.action == "note":
         main = f"N {m.number}"

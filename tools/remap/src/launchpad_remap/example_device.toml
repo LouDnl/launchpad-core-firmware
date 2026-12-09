@@ -1,14 +1,14 @@
-# Example config for the Launchpad Mini mk1 remap mode.
-# Open in remap-gui.py, then Upload to device.
+# Starter config for the ON-DEVICE remap mode (CoreFW fork).
+# Upload with:  launchpad-remap upload -c this-file.toml
 #
-# Device limits:
+# Same format as the computer-side config, with the device's limits:
 #   - at most 3 pages (banks); the start page becomes bank 0 (active at power-up)
-#   - actions: note, cc, program, page (no raw "send" bytes)
-#   - output on the "MINI (MIDI)" port
+#   - actions: note, cc, program, page   (no raw "send" bytes)
+#   - output goes to the Launchpad's "MINI (MIDI)" port
 #   - LED feedback: send the mapped note/CC back to the "MINI (MIDI)" port
 #
-# Top button 5 (top.4) doubles as the setup button: hold 0.5 s to open the
-# setup menu (pad 14 = remap mode). A short press sends its mapping.
+# Top button 5 (top.4) doubles as the CoreFW setup button: a 0.5 s hold
+# opens the setup menu (pad 14 = Remap mode). A short press still sends its mapping.
 
 [output]
 channel = 1

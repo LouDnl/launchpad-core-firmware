@@ -1,0 +1,11 @@
+[Unit]
+Description=Launchpad Mini mk1 key remapper
+Documentation=file://%h/Development/midi/launchpad/launchpad-remap/README.md
+
+[Service]
+ExecStart=%h/.local/bin/launchpad-remap run
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

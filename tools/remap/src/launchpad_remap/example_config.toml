@@ -1,0 +1,110 @@
+# launchpad-remap configuration
+#
+# Button names (0-based, origin top-left of the device):
+#   top.0 .. top.7     round buttons above the grid
+#   grid.R.C           square pads, R = row 0..7 (top to bottom), C = col 0..7
+#   side.0 .. side.7   round buttons right of the grid (top to bottom)
+# Run `launchpad-remap monitor` and press a button to see its name.
+#
+# A mapping is an inline table with exactly ONE action:
+#   note    = 36 | "C2"           note on at press, note off at release
+#   cc      = 20                  value (127) at press, off_value (0) at release
+#   program = 5                   program change at press
+#   send    = ["F0 7F 7F 06 02 F7"]   raw MIDI bytes (hex) at press;
+#             release = [...]         optional raw bytes at release
+#   page    = "drums"             switch to another page
+# Optional keys:
+#   channel   = 1..16             default: [output] channel
+#   mode      = "momentary" | "toggle"   toggle: 1st press = on, 2nd = off
+#   velocity  = 1..127            note velocity (device itself is not velocity sensitive)
+#   value / off_value = 0..127    cc values
+#   color / off_color             LED colour while on / while off
+#   label     = "text"            shown by `launchpad-remap check`
+#
+# Colours: off, red_low, red_mid, red, green_low, green_mid, green,
+#          amber_low, amber_mid, amber, yellow, lime, orange, orange_low,
+#          or [red, green] with 0..3 each, or a raw velocity 0..127.
+#          Run `launchpad-remap leds` to see them on the device.
+
+[device]
+match = "Launchpad Mini"        # substring of the device's MIDI port name
+
+[output]
+name = "Launchpad Remap"        # virtual port your DAW connects to
+channel = 1                     # default MIDI channel for mappings
+feedback = true                 # accept note/CC from the DAW to drive LEDs
+
+[behavior]
+start_page = "main"
+unmapped = "ignore"             # or "passthrough": forward raw device messages
+local_feedback = true           # light pads while pressed, without waiting for DAW
+default_color = "green"
+default_off_color = "off"
+middle_c_octave = 4             # note name for MIDI 60 is C4; set 3 for Ableton style C3
+
+[colors]
+# Your own colour names, usable everywhere below.
+dim = [1, 0]
+
+# Mappings in [global] exist on every page (a page may override them).
+[global]
+"top.0" = { page = "main",  color = "amber", off_color = "amber_low" }
+"top.1" = { page = "drums", color = "amber", off_color = "amber_low" }
+"top.2" = { page = "keys",  color = "amber", off_color = "amber_low" }
+"top.3" = { page = "mixer", color = "amber", off_color = "amber_low" }
+# MIDI Machine Control transport (sysex), understood by many DAWs/recorders.
+"top.4" = { send = ["F0 7F 7F 06 01 F7"], color = "red",    off_color = "red_low",   label = "MMC stop" }
+"top.5" = { send = ["F0 7F 7F 06 02 F7"], color = "green",  off_color = "green_low", label = "MMC play" }
+"top.6" = { send = ["F0 7F 7F 06 06 F7"], color = "red",    off_color = "dim",       label = "MMC record" }
+"top.7" = { cc = 64, mode = "toggle", color = "yellow", off_color = "off", label = "sustain" }
+
+# ---------------------------------------------------------------------------
+[pages.main]
+# Hand-picked examples of every action type.
+"grid.0.0" = { note = "C3", label = "note by name" }
+"grid.0.1" = { note = 61, channel = 10, velocity = 100, color = "orange" }
+"grid.0.2" = { cc = 20, label = "momentary CC" }
+"grid.0.3" = { cc = 21, mode = "toggle", color = "red", off_color = "red_low", label = "toggle CC" }
+"grid.0.4" = { program = 0, color = "lime", label = "program 1" }
+"grid.0.5" = { program = 1, color = "lime", label = "program 2" }
+"grid.0.6" = { send = ["B0 07 64"], release = ["B0 07 00"], label = "raw: volume 100 / 0" }
+"side.0"   = { cc = 102, mode = "toggle", color = "green", off_color = "green_low" }
+"side.1"   = { cc = 103, mode = "toggle", color = "green", off_color = "green_low" }
+
+# ---------------------------------------------------------------------------
+[pages.drums]
+# Fill the whole grid with notes: bottom-left pad = 36 (C2; "C1" in Ableton), +1 per column,
+# +8 per row going up. Explicit entries below override individual pads.
+layout = { type = "notes", start = 36, row_step = 8, col_step = 1, origin = "bottom-left", channel = 10, color = "red", off_color = "red_low" }
+
+# ---------------------------------------------------------------------------
+[pages.keys]
+# Isomorphic keyboard: +1 semitone per column, +5 (a fourth) per row upward.
+layout = { type = "notes", start = "C2", row_step = 5, col_step = 1, color = "green", off_color = "off" }
+# Highlight every C so you can find your way around:
+"grid.7.0" = { note = "C2", color = "green", off_color = "green_low" }
+"grid.6.7" = { note = "C3", color = "green", off_color = "green_low" }
+"grid.5.2" = { note = "C3", color = "green", off_color = "green_low" }
+"grid.3.4" = { note = "C4", color = "green", off_color = "green_low" }
+"grid.1.6" = { note = "C5", color = "green", off_color = "green_low" }
+"grid.0.1" = { note = "C5", color = "green", off_color = "green_low" }
+
+# ---------------------------------------------------------------------------
+[pages.mixer]
+# 8 channel strips: row 0 = mute toggles (CC 20..27), row 1 = solo (CC 30..37).
+"grid.0.0" = { cc = 20, mode = "toggle", color = "red", off_color = "dim" }
+"grid.0.1" = { cc = 21, mode = "toggle", color = "red", off_color = "dim" }
+"grid.0.2" = { cc = 22, mode = "toggle", color = "red", off_color = "dim" }
+"grid.0.3" = { cc = 23, mode = "toggle", color = "red", off_color = "dim" }
+"grid.0.4" = { cc = 24, mode = "toggle", color = "red", off_color = "dim" }
+"grid.0.5" = { cc = 25, mode = "toggle", color = "red", off_color = "dim" }
+"grid.0.6" = { cc = 26, mode = "toggle", color = "red", off_color = "dim" }
+"grid.0.7" = { cc = 27, mode = "toggle", color = "red", off_color = "dim" }
+"grid.1.0" = { cc = 30, mode = "toggle", color = "yellow", off_color = "amber_low" }
+"grid.1.1" = { cc = 31, mode = "toggle", color = "yellow", off_color = "amber_low" }
+"grid.1.2" = { cc = 32, mode = "toggle", color = "yellow", off_color = "amber_low" }
+"grid.1.3" = { cc = 33, mode = "toggle", color = "yellow", off_color = "amber_low" }
+"grid.1.4" = { cc = 34, mode = "toggle", color = "yellow", off_color = "amber_low" }
+"grid.1.5" = { cc = 35, mode = "toggle", color = "yellow", off_color = "amber_low" }
+"grid.1.6" = { cc = 36, mode = "toggle", color = "yellow", off_color = "amber_low" }
+"grid.1.7" = { cc = 37, mode = "toggle", color = "yellow", off_color = "amber_low" }

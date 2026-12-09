@@ -4,7 +4,6 @@
 import sys
 import os
 import argparse
-import struct
 import math
 from typing import List, Optional
 from dataclasses import dataclass
@@ -25,14 +24,6 @@ UPDATE_FOOTER = 0x76
 LPX_FAMILY_ID = 0x02
 LPRGB_FAMILY_ID = 0x00
 
-LPX_PRODUCT_ID = 0x0C
-LPMINIMK3_PRODUCT_ID = 0x0D
-LPPROMK3_PRODUCT_ID = 0x0E
-LPSLOTH_PRODUCT_ID = 0x0F
-FLPAD_PRODUCT_ID = 0x20
-FLPADMINI_PRODUCT_ID = 0x21
-LPMK2_PRODUCT_ID = 0x69
-LPPRO_PRODUCT_ID = 0x51
 LPS_PRODUCT_ID = 0x20
 LPMINIMK1_PRODUCT_ID = 0x36
 
@@ -57,20 +48,10 @@ class Product:
 	product_id: Optional[int] = None
 	legacy_product_id: Optional[int] = None
 	block_size_bytes: int = BLOCK_SIZE_BYTES
-	# FLPad 437 uses six raw MIDI bytes instead of the older version nibbles.
-	version_format: str = "nibbles"
 
 PRODUCTS = [
-	Product("/x", "Launchpad X", "lpx", family_id=LPX_FAMILY_ID, product_id=LPX_PRODUCT_ID),
-	Product("/minimk3", "Launchpad Mini MK3", "lpx", family_id=LPX_FAMILY_ID, product_id=LPMINIMK3_PRODUCT_ID),
-	Product("/lppmk3", "Launchpad Pro MK3", "lpx", family_id=LPX_FAMILY_ID, product_id=LPPROMK3_PRODUCT_ID),
-	Product("/mk2", "Launchpad MK2", "rgb", family_id=LPRGB_FAMILY_ID, product_id=LPMK2_PRODUCT_ID),
-	Product("/lpp", "Launchpad Pro", "rgb", family_id=LPRGB_FAMILY_ID, product_id=LPPRO_PRODUCT_ID),
 	Product("/lps", "Launchpad S", "legacy", legacy_product_id=LPS_PRODUCT_ID),
 	Product("/minimk1", "Launchpad Mini MK1", "legacy", legacy_product_id=LPMINIMK1_PRODUCT_ID),
-	Product("/sloth", "Sloth Coprocessor", "lpx", family_id=LPX_FAMILY_ID, product_id=LPSLOTH_PRODUCT_ID),
-	Product("/flpad", "FLPad", "lpx", family_id=LPX_FAMILY_ID, product_id=FLPAD_PRODUCT_ID, version_format="bytes"),
-	Product("/flpadmini", "FLPad Mini", "lpx", family_id=LPX_FAMILY_ID, product_id=FLPADMINI_PRODUCT_ID, version_format="bytes"),
 ]
 
 class BinToSyx:
@@ -83,18 +64,6 @@ class BinToSyx:
 		self.output_data = bytearray()
 
 	def _parse_version(self, version: str) -> List[int]:
-		if self.product.version_format == "bytes":
-			# Preserve the observed INIT/HEADER bytes without guessing the meaning
-			# of each field from one firmware sample. Both 437 files use this value.
-			if len(version) != 12:
-				raise ValueError("FLPad version must be six raw MIDI bytes (12 hex characters; firmware 437: 010103350000)")
-			try:
-				parsed = list(bytes.fromhex(version))
-			except ValueError:
-				raise ValueError("FLPad version must contain hexadecimal byte pairs") from None
-			if len(parsed) != 6 or any(v > 0x7F for v in parsed):
-				raise ValueError("FLPad version must contain six 7-bit MIDI bytes (00..7F)")
-			return parsed
 		expected = {3}
 		if self.product.mode == "legacy":
 			expected.add(6)
@@ -224,26 +193,15 @@ class BinToSyx:
 			data.append(SYSEX_END)
 			return data
 		output_bytes = bytearray(self._block_size_7bits())
-		is_promk3 = self.product.product_id == LPPROMK3_PRODUCT_ID
-		block = self._padded_block(block_index, 0x00 if is_promk3 else 0xFF)
-		if is_promk3:
-			for k in range(self._block_size_bits()):
-				shift = 7 - (k % 8)
-				target_index = k // 7
-				read_index = k // 8
-				bit = (block[read_index] & (1 << shift)) >> shift
-				if k % 7 == 0:
-					output_bytes[target_index] = 0
-				output_bytes[target_index] |= bit << (6 - (k % 7))
-		else:
-			for k in range(self._block_size_bits()):
-				shift = 7 - (k % 8)
-				target_index = k // 7
-				read_index = k // 8
-				bit = (block[read_index] >> shift) & 0x1
-				if k % 7 == 0:
-					output_bytes[target_index] = 0
-				output_bytes[target_index] |= (bit << (6 - (k % 7)))
+		block = self._padded_block(block_index, 0xFF)
+		for k in range(self._block_size_bits()):
+			shift = 7 - (k % 8)
+			target_index = k // 7
+			read_index = k // 8
+			bit = (block[read_index] >> shift) & 0x1
+			if k % 7 == 0:
+				output_bytes[target_index] = 0
+			output_bytes[target_index] |= (bit << (6 - (k % 7)))
 		data.extend(output_bytes)
 		data.append(SYSEX_END)
 		return data
@@ -253,22 +211,17 @@ class BinToSyx:
 			raise ValueError(f"{self.product.flag} is not a modern product")
 		blocks = max(1, math.ceil(len(self.input_data) / self._block_size_bytes()))
 		init_msg = self._create_sysex_start(UPDATE_INIT)
-		version_bytes = self.version if self.product.version_format == "bytes" else [0, 0, 0] + self.version
+		version_bytes = [0, 0, 0] + self.version
 		init_msg.extend([self.product.family_id, self.product.product_id])
 		init_msg.extend(version_bytes)
 		init_msg.append(SYSEX_END)
 		self.output_data.extend(init_msg)
 		if self.product.mode == "lpx":
 			header = self._create_sysex_start(UPDATE_HEADER)
-			header.append(1 if self.product.product_id == LPPROMK3_PRODUCT_ID else 0)
-			if self.product.version_format == "bytes":
-				header.extend(version_bytes)
-			else:
-				header.extend(0x30 | v for v in version_bytes)
+			header.append(0)
+			header.extend(0x30 | v for v in version_bytes)
 			header.extend(self._uint_to_nibbles(len(self.input_data)))
 			crc = self._crc32(self.input_data)
-			if self.product.product_id == LPPROMK3_PRODUCT_ID:
-				print(f"CRC32 (SysEx header): 0x{crc:08X}")
 			header.extend(self._uint_to_nibbles(crc))
 			header.append(SYSEX_END)
 			self.output_data.extend(header)
@@ -299,12 +252,6 @@ class BinToSyx:
 	def convert(self):
 		with open(self.input_file, "rb") as f:
 			self.input_data = bytearray(f.read())
-		if (self.product.family_id == LPX_FAMILY_ID and 
-			self.product.product_id == LPPROMK3_PRODUCT_ID and 
-			len(self.input_data) >= 8):
-			internal_crc = self._crc32(self.input_data[:-8])
-			self.input_data[-4:] = struct.pack('<I', internal_crc)
-			print(f"Pro MK3: Patched internal CRC: 0x{internal_crc:08X}")
 		if self.product.mode == "legacy":
 			self._convert_legacy()
 		else:
@@ -343,7 +290,7 @@ class LegacyInitInfo:
 
 @dataclass
 class LpxHeaderInfo:
-	is_promk3: bool
+	header_flag: bool
 	version_nibbles: List[int]
 	total_size: int
 	crc32: int
@@ -423,7 +370,7 @@ def syxtobin(input_path: str, output_path: Optional[str]):
 		elif m.msg_type == UPDATE_HEADER:
 			if len(m.payload) < 1 + 3 + 3 + 8 + 8:
 				raise ValueError("HEADER payload too short.")
-			is_promk3 = bool(m.payload[0])
+			header_flag = bool(m.payload[0])
 			v0 = m.payload[4] & 0xF
 			v1 = m.payload[5] & 0xF
 			v2 = m.payload[6] & 0xF
@@ -431,7 +378,7 @@ def syxtobin(input_path: str, output_path: Optional[str]):
 			crc_nibs  = [x & 0xF for x in m.payload[15:23]]
 			total_size = uint_from_nibbles(size_nibs)
 			crc_val    = uint_from_nibbles(crc_nibs)
-			lpx_hdr = LpxHeaderInfo(is_promk3=is_promk3, version_nibbles=[v0, v1, v2], total_size=total_size, crc32=crc_val)
+			lpx_hdr = LpxHeaderInfo(header_flag=header_flag, version_nibbles=[v0, v1, v2], total_size=total_size, crc32=crc_val)
 		elif m.msg_type == UPDATE_WRITE:
 			if len(m.payload) != BLOCK_SIZE_7BITS:
 				raise ValueError(f"WRITE block has size {len(m.payload)} (expected {BLOCK_SIZE_7BITS})")
@@ -465,7 +412,7 @@ def syxtobin(input_path: str, output_path: Optional[str]):
 	print(f"Success! Saved to {output_path}")
 
 def main():
-	p = argparse.ArgumentParser(description="Launchpad firmware SysEx/bin tool", epilog="FLPad / FLPad Mini: version is six raw MIDI bytes as 12 hex characters (firmware 437: 010103350000). Other modern products use three hex version digits.")
+	p = argparse.ArgumentParser(description="Launchpad firmware SysEx/bin tool")
 	g = p.add_mutually_exclusive_group(required=True)
 	g.add_argument("--to-syx", action="store_true")
 	g.add_argument("--to-bin", action="store_true")

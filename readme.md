@@ -4,7 +4,7 @@
   </a>
 </div>
 
-CoreFW is a full reimplementation of the firmware for the Novation Launchpad device series. Originally, it was a reverse engineering and binary injection project (`launchpad-injection-cfw`). It now supports all RGB and non-RGB Launchpads with accessible bootloaders.
+CoreFW is a full reimplementation of the firmware for the Novation Launchpad device series. Originally, it was a reverse engineering and binary injection project (`launchpad-injection-cfw`). This tree targets the Novation Launchpad Mini Mk1.
 
 > [!NOTE]
 > This project does not redistribute official Novation firmware. CoreFW is custom firmware built through reverse engineering and independent reimplementation of the original firmware. This project is not affiliated with Novation.
@@ -18,74 +18,27 @@ Alternatively, download the `.syx` file from the [releases page](../../releases)
 ## Features
 
 - Performance optimizations for lightshow use
-  - ARM Assembly intrinsics to process inputs and lights in parallel
   - Asynchronous MIDI processing
   - Optimized flash storage read/write routines
-- [Roadrunner](https://github.com/anthonyhfm/lppmk3-roadrunner) support on the Launchpad Pro Mk3 (high-speed LED system)
-- DAW integration: Session control on all targets, model-specific page navigation and native faders
-- Multiple built-in color palettes
-  - Novation palette
-  - Mat1jaczyyy palette
-  - MXOS palette
-  - Launchpad S (legacy) palette
-- 3 flashable custom palette banks
-- Color palette editor
+- DAW integration: Session control
 - FastLED Apollo Support
 - Performance Mode
-  - Bottom row mirroring on the Launchpad Pro Mk3
 - Programmer Mode
-- Custom boot animation
+- Remap Mode: user-defined button remapping, stored in internal flash (3 banks) and kept across firmware updates
 
 ## Device Support
 
-Novation Launchpad support:
-
-| Device                          | Working | RGB | Custom Palettes | Highspeed LED |
-| ------------------------------- | :-----: | :-: | :-------------: | :-----------: |
-| Launchpad Pro Mk3               |   ✅    | ✅  |       ✅        |      ✅       |
-| Launchpad X / FLPad             |   ✅    | ✅  |       ✅        |      ✅       |
-| Launchpad Mini Mk3 / FLPad Mini |   ✅    | ✅  |       ✅        |      ✅       |
-| Launchpad Pro                   |   ✅    | ✅  |       ✅        |      ✅       |
-| Launchpad Mk2                   |   ✅    | ✅  |       ✅        |      ✅       |
-| Launchpad Mini Mk1              |   ✅    | ❌  |       ❌        |      ❌       |
-| Launchpad S                     |   ✅    | ❌  |       ❌        |      ❌       |
-
-## Roadmap
-
-- Complete native Live instrument modes
-- Note Mode
-- Chord Mode
-- Custom Modes via Novation Components on all Launchpads
-- Sequencer Mode
-- Core Configurator app
-
-... and more to come!
+Supported device: Novation Launchpad Mini Mk1 (non-RGB, STM32F103C8).
 
 ## Build
 
-Build a firmware package using one of the cargo aliases:
+Build the firmware package with the cargo alias:
 
 ```sh
-cargo <device>
+cargo minimk1
 ```
 
-Available `<device>` targets:
-
-| Alias     | Device                 |
-| --------- | ---------------------- |
-| `lppmk3`  | Launchpad Pro Mk3      |
-| `lpx`     | Launchpad X            |
-| `mini`    | Launchpad Mini Mk3     |
-| `lpp`     | Launchpad Pro          |
-| `mk2`     | Launchpad Mk2          |
-| `minimk1` | Launchpad Mini Mk1     |
-| `lps`     | Launchpad S            |
-
-To build all targets at once:
-
-```sh
-cargo all
-```
+The package is written to `build/core-launchpad-mini-mk1.syx`.
 
 ### Flashing the firmware manually
 
@@ -97,10 +50,10 @@ First of all, you need to put your Launchpad into bootloader mode.
 
 You are now in bootloader mode.
 
-You can flash the firmware using our `flash.py` tooling. Here is an example for the Launchpad Pro Mk2
+You can flash the firmware using the `flash.py` tooling:
 
 ```shell
-python3 tools/flash.py build/core-launchpad-pro.syx
+python3 tools/flash.py build/core-launchpad-mini-mk1.syx
 ```
 
 You should see a device named something like "Launchpad MIDI Bootloader" appear in your MIDI devices list. Select it and the script will flash the firmware to your Launchpad.

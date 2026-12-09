@@ -5,11 +5,6 @@ pub mod page;
 pub mod page_init;
 pub mod page_leds;
 
-#[cfg(feature = "pressure-sensitive")]
-pub mod page_aftertouch;
-#[cfg(feature = "pressure-sensitive")]
-pub mod page_velocity;
-
 mod text;
 
 use crate::app::AppId;
@@ -22,19 +17,10 @@ use crate::driver;
 use crate::sys::led;
 use crate::sys::settings;
 
-#[cfg(feature = "pressure-sensitive")]
-use crate::app::setup::page_aftertouch::AftertouchPage;
-#[cfg(feature = "pressure-sensitive")]
-use crate::app::setup::page_velocity::VelocityPage;
-
 pub struct SetupApp {
     page: PageId,
     init_page: InitPage,
     leds_page: LedsPage,
-    #[cfg(feature = "pressure-sensitive")]
-    velocity_page: VelocityPage,
-    #[cfg(feature = "pressure-sensitive")]
-    aftertouch_page: AftertouchPage,
 }
 
 impl SetupApp {
@@ -43,10 +29,6 @@ impl SetupApp {
             page: PageId::Init,
             init_page: InitPage::new(),
             leds_page: LedsPage::new(),
-            #[cfg(feature = "pressure-sensitive")]
-            velocity_page: VelocityPage::new(),
-            #[cfg(feature = "pressure-sensitive")]
-            aftertouch_page: AftertouchPage::new(),
         }
     }
 
@@ -54,10 +36,6 @@ impl SetupApp {
         match self.page {
             PageId::Init => &mut self.init_page,
             PageId::Leds => &mut self.leds_page,
-            #[cfg(feature = "pressure-sensitive")]
-            PageId::Velocity => &mut self.velocity_page,
-            #[cfg(feature = "pressure-sensitive")]
-            PageId::Aftertouch => &mut self.aftertouch_page,
         }
     }
 
@@ -65,10 +43,6 @@ impl SetupApp {
         match index {
             89 => Some(PageId::Init),
             79 => Some(PageId::Leds),
-            #[cfg(feature = "pressure-sensitive")]
-            69 => Some(PageId::Velocity),
-            #[cfg(feature = "pressure-sensitive")]
-            59 => Some(PageId::Aftertouch),
             _ => None,
         }
     }
@@ -87,12 +61,7 @@ impl SetupApp {
         led::set_raw(79, 0x101014);
 
         // Velocity and Aftertouch tabs only on pressure-sensitive devices
-        #[cfg(feature = "pressure-sensitive")]
-        led::set_raw(69, 0x101014);
-        #[cfg(feature = "pressure-sensitive")]
-        led::set_raw(59, 0x101014);
 
-        #[cfg(feature = "no-setup-btn")]
         led::pulse_raw(95, 0xff0000);
     }
 

@@ -6,8 +6,6 @@ use crate::app::events::{AftertouchEvent, MidiEvent, SurfaceEvent};
 use crate::driver;
 use crate::sys::led;
 use crate::sys::midi::MidiPort;
-#[cfg(feature = "launchpad-pro-mk3")]
-use crate::sys::rotation;
 use crate::sys::settings;
 use crate::utils::layout;
 
@@ -25,14 +23,6 @@ impl App for PerformanceApp {
     fn on_exit(&mut self) {}
 
     fn on_surface(&mut self, event: SurfaceEvent) {
-        #[cfg(feature = "launchpad-pro-mk3")]
-        let index =
-            if settings::with(|s| s.mirror_enabled) != 0 && (100..=110).contains(&event.index) {
-                rotation::to_canonical(event.index - 100)
-            } else {
-                event.index
-            };
-        #[cfg(not(feature = "launchpad-pro-mk3"))]
         let index = event.index;
 
         let note = layout::xy_to_dr(index);
@@ -65,61 +55,22 @@ impl App for PerformanceApp {
         let status_type = event.status & 0xf0;
         let _channel = event.status & 0x0f;
 
-        #[cfg(any(
-            feature = "launchpad-x",
-            feature = "launchpad-mini-mk3",
-            feature = "launchpad-pro-mk3"
-        ))]
-        let channel_match = _channel == 0;
-
-        #[cfg(not(any(
-            feature = "launchpad-x",
-            feature = "launchpad-mini-mk3",
-            feature = "launchpad-pro-mk3"
-        )))]
         let channel_match = true;
 
         match status_type {
             0x90 => {
                 if channel_match && led_index != 0 {
                     led::set_palette(led_index, event.data2);
-                    #[cfg(feature = "launchpad-pro-mk3")]
-                    if settings::with(|s| s.mirror_enabled) != 0 {
-                        let raw_led = rotation::to_raw(led_index);
-                        if (1..=8).contains(&raw_led) {
-                            led::set_palette_raw(raw_led + 100, event.data2);
-                        }
-                    }
                 }
             }
             0x80 => {
                 if channel_match && led_index != 0 {
                     led::set_palette(led_index, 0);
-                    #[cfg(feature = "launchpad-pro-mk3")]
-                    if settings::with(|s| s.mirror_enabled) != 0 {
-                        let raw_led = rotation::to_raw(led_index);
-                        if (1..=8).contains(&raw_led) {
-                            led::set_palette_raw(raw_led + 100, 0);
-                        }
-                    }
                 }
             }
             _ => {
                 if event.status == 0xb0 {
-                    #[cfg(any(
-                        feature = "launchpad-x",
-                        feature = "launchpad-mini-mk3",
-                        feature = "launchpad-pro-mk3"
-                    ))]
-                    if (90..=99).contains(&event.data1) {
-                        led::set_palette(event.data1, event.data2);
-                    }
 
-                    #[cfg(not(any(
-                        feature = "launchpad-x",
-                        feature = "launchpad-mini-mk3",
-                        feature = "launchpad-pro-mk3"
-                    )))]
                     led::set_palette(event.data1, event.data2);
                 }
             }
@@ -127,14 +78,6 @@ impl App for PerformanceApp {
     }
 
     fn on_aftertouch(&mut self, event: AftertouchEvent) {
-        #[cfg(feature = "launchpad-pro-mk3")]
-        let index =
-            if settings::with(|s| s.mirror_enabled) != 0 && (100..=110).contains(&event.index) {
-                rotation::to_canonical(event.index - 100)
-            } else {
-                event.index
-            };
-        #[cfg(not(feature = "launchpad-pro-mk3"))]
         let index = event.index;
 
         let note = layout::xy_to_dr(index);

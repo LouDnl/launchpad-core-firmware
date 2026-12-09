@@ -65,14 +65,6 @@ fn set_target(target: u8, r: u8, g: u8, b: u8, set_led: &mut impl FnMut(u8, u8, 
                 set_led(index, r, g, b);
             }
         }
-        #[cfg(feature = "launchpad-pro-mk3")]
-        1..=8 => {
-            crate::driver::set_rgb_led(100 + target, r, g, b);
-            set_led(target, r, g, b);
-        }
-        #[cfg(feature = "launchpad-pro-mk3")]
-        9..=99 => set_led(target, r, g, b),
-        #[cfg(not(feature = "launchpad-pro-mk3"))]
         1..=99 => set_led(target, r, g, b),
         100..=109 => {
             let start = (target - 100) * 10 + 1;

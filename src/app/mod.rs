@@ -9,7 +9,6 @@ pub mod host;
 pub mod palette_editor;
 pub mod performance;
 pub mod programmer;
-#[cfg(feature = "remap")]
 pub mod remap;
 pub mod setup;
 
@@ -27,7 +26,7 @@ pub enum AppId {
     Programmer,
     Daw,
     PaletteEditor,
-    /// User-defined button remapping (only built with the `remap` feature).
+    /// User-defined button remapping (entered when a stored remap table exists).
     Remap,
 }
 
@@ -35,7 +34,6 @@ pub enum AppId {
 /// If stored remap table exists -> Remap
 /// Otherwise -> Performance
 pub fn default_mode() -> AppId {
-    #[cfg(feature = "remap")]
     if crate::sys::remap::has_stored_table() {
         return AppId::Remap;
     }

@@ -12,24 +12,10 @@ use crate::sys::settings;
 const BRIGHTNESS_START: u8 = 31;
 const BRIGHTNESS_END: u8 = 38;
 
-
-#[cfg(not(feature = "launchpad-pro-mk3"))]
 const ROTATION_DEFAULT_BUTTON: u8 = 91;
-#[cfg(not(feature = "launchpad-pro-mk3"))]
 const ROTATION_UPSIDE_DOWN: u8 = 92;
-#[cfg(not(feature = "launchpad-pro-mk3"))]
 const ROTATION_LEFT_BUTTON: u8 = 93;
-#[cfg(not(feature = "launchpad-pro-mk3"))]
 const ROTATION_RIGHT_BUTTON: u8 = 94;
-
-#[cfg(feature = "launchpad-pro-mk3")]
-const ROTATION_DEFAULT_BUTTON: u8 = 80;
-#[cfg(feature = "launchpad-pro-mk3")]
-const ROTATION_UPSIDE_DOWN: u8 = 70;
-#[cfg(feature = "launchpad-pro-mk3")]
-const ROTATION_LEFT_BUTTON: u8 = 91;
-#[cfg(feature = "launchpad-pro-mk3")]
-const ROTATION_RIGHT_BUTTON: u8 = 92;
 
 pub struct LedsPage {
     text: Text,
@@ -57,18 +43,6 @@ impl LedsPage {
         led::set(BRIGHTNESS_START + brightness, 0xccccff);
     }
 
-    #[cfg(feature = "launchpad-pro-mk3")]
-    fn draw_mirror_toggle(&self) {
-        let mirror_enabled = settings::with(|s| s.mirror_enabled);
-        led::set(
-            11,
-            if mirror_enabled != 0 {
-                0x10ff10
-            } else {
-                0xff1010
-            },
-        );
-    }
     fn draw_rotation_selector(&self) {
         let rotation = rotation::get();
 
@@ -113,20 +87,10 @@ impl Page for LedsPage {
 
         self.text.draw();
         self.draw_brightness_selector();
-        #[cfg(feature = "launchpad-pro-mk3")]
-        self.draw_mirror_toggle();
         self.draw_rotation_selector();
     }
 
     fn on_surface(&mut self, event: SurfaceEvent) {
-        #[cfg(feature = "launchpad-pro-mk3")]
-        if event.pressed && event.index == 11 {
-            settings::update(|s| {
-                s.mirror_enabled = if s.mirror_enabled != 0 { 0 } else { 1 };
-            });
-            self.draw_mirror_toggle();
-            return;
-        }
 
         if !event.pressed || event.index < BRIGHTNESS_START || event.index > BRIGHTNESS_END {
             return;

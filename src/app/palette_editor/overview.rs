@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2025-2026 Anthony Hofmeister
 
-#[cfg(feature = "no-setup-btn")]
 use crate::app::palette_editor::SAVE_BUTTON;
 use crate::app::palette_editor::{BACK_BUTTON, NEXT_BUTTON, rgb, scale_color};
 use crate::sys::{led, settings};
 
 pub enum Action {
     None,
-    #[cfg(feature = "no-setup-btn")]
     SaveAndExit,
     PreviousPage,
     NextPage,
@@ -35,12 +33,10 @@ pub fn render(half_page: u8, factor: u8) {
         scale_color(if half_page < 1 { 0x303030 } else { 0x060606 }, factor),
     );
 
-    #[cfg(feature = "no-setup-btn")]
     led::pulse(SAVE_BUTTON, 0xffff00);
 }
 
 pub fn handle_press(index: u8, half_page: u8) -> Action {
-    #[cfg(feature = "no-setup-btn")]
     if index == SAVE_BUTTON {
         return Action::SaveAndExit;
     }

@@ -13,19 +13,7 @@ pub enum Model {
 
 impl Model {
     pub const fn current() -> Self {
-        if cfg!(feature = "launchpad-pro-mk3") {
-            Self::ProMk3
-        } else if cfg!(feature = "launchpad-x") {
-            Self::X
-        } else if cfg!(feature = "launchpad-mini-mk3") {
-            Self::MiniMk3
-        } else if cfg!(feature = "launchpad-mk2") {
-            Self::Mk2
-        } else if cfg!(feature = "launchpad-pro") {
-            Self::Pro
-        } else {
-            Self::Basic
-        }
+        Self::Basic
     }
 
     pub const fn product(self) -> Option<u8> {

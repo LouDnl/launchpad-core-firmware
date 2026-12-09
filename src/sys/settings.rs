@@ -16,12 +16,6 @@ const PALETTE_OFFSET: usize = SETTINGS_DATA_OFFSET + BASIC_SETTINGS_SIZE;
 const CUSTOM_PALETTE_BYTES: usize = 3 * 3 * 128;
 const SETTINGS_WIRE_SIZE: usize = PALETTE_OFFSET + CUSTOM_PALETTE_BYTES;
 
-#[cfg(feature = "launchpad-pro-mk3")]
-const _: () = assert!(
-    SETTINGS_WIRE_SIZE
-        <= crate::sys::driver::common::storage::external::SETTINGS_SIZE as usize
-);
-
 #[derive(Copy, Clone)]
 pub struct Settings {
     pub brightness: u8,

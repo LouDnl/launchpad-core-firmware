@@ -5,25 +5,7 @@ use crate::app::{AftertouchEvent, App, AppId, MidiEvent, SurfaceEvent};
 use crate::sys::led;
 use crate::utils::layout::dr_to_xy;
 
-#[cfg(feature = "launchpad-mini-mk3")]
-static BOOT_DATA: &[u8] = include_bytes!("../../../animations/launchpad-mini-mk3.bin");
-
-#[cfg(feature = "launchpad-mk2")]
-static BOOT_DATA: &[u8] = include_bytes!("../../../animations/launchpad-mk2.bin");
-
-#[cfg(feature = "launchpad-pro")]
-static BOOT_DATA: &[u8] = include_bytes!("../../../animations/launchpad-pro.bin");
-
-#[cfg(feature = "launchpad-pro-mk3")]
-static BOOT_DATA: &[u8] = include_bytes!("../../../animations/launchpad-pro-mk3.bin");
-
 // Animation for X and fallback for mini mk1 and s
-#[cfg(not(any(
-    feature = "launchpad-mini-mk3",
-    feature = "launchpad-mk2",
-    feature = "launchpad-pro",
-    feature = "launchpad-pro-mk3"
-)))]
 static BOOT_DATA: &[u8] = include_bytes!("../../../animations/launchpad-x.bin");
 
 pub struct BootApp {

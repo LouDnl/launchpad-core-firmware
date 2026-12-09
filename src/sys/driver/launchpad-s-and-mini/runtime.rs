@@ -6,11 +6,7 @@ use super::usb;
 use crate::sys::driver::Driver;
 use crate::sys::midi::MidiPort;
 
-#[cfg(feature = "launchpad-mini-mk1")]
 const DEVICE_ID: u8 = 0x36;
-
-#[cfg(not(feature = "launchpad-mini-mk1"))]
-const DEVICE_ID: u8 = 32;
 
 pub struct RuntimeDriver {
     surface: *mut Surface,

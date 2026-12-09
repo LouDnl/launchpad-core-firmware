@@ -4,7 +4,6 @@
 pub mod driver;
 pub mod led;
 pub mod midi;
-#[cfg(feature = "remap")]
 pub mod remap;
 pub mod rotation;
 pub mod settings;

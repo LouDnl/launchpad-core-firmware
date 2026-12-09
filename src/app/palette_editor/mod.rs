@@ -11,15 +11,8 @@ use crate::app::events::{AftertouchEvent, MidiEvent, SurfaceEvent};
 use crate::sys::{led, settings};
 use crate::utils::palette::PALETTE_NOVATION;
 
-#[cfg(feature = "launchpad-pro-mk3")]
-pub(super) const BACK_BUTTON: u8 = 91;
-#[cfg(not(feature = "launchpad-pro-mk3"))]
 pub(super) const BACK_BUTTON: u8 = 93;
-#[cfg(feature = "launchpad-pro-mk3")]
-pub(super) const NEXT_BUTTON: u8 = 92;
-#[cfg(not(feature = "launchpad-pro-mk3"))]
 pub(super) const NEXT_BUTTON: u8 = 94;
-#[cfg(feature = "no-setup-btn")]
 pub(super) const SAVE_BUTTON: u8 = 95;
 pub(super) const FADE_MAX: u8 = 64;
 
@@ -77,7 +70,6 @@ impl PaletteEditorApp {
     fn handle_overview_press(&mut self, index: u8) {
         match overview::handle_press(index, self.half_page) {
             overview::Action::None => {}
-            #[cfg(feature = "no-setup-btn")]
             overview::Action::SaveAndExit => {
                 settings::save();
                 self.requested_app_switch = Some(AppId::Setup);

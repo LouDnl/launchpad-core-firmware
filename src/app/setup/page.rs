@@ -7,10 +7,6 @@ use crate::app::SurfaceEvent;
 pub enum PageId {
     Init,
     Leds,
-    #[cfg(feature = "pressure-sensitive")]
-    Velocity,
-    #[cfg(feature = "pressure-sensitive")]
-    Aftertouch,
 }
 
 /// Pages for the setup app. They have a smaller version of the core App framework.

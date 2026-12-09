@@ -3,16 +3,8 @@
 
 use crate::driver;
 use crate::sys::rotation;
-#[cfg(feature = "rgb-color")]
-use crate::sys::settings;
-#[cfg(feature = "rgb-color")]
-use crate::utils::palette::{PALETTE_MAT1JACZYYY, PALETTE_MXOS, PALETTE_NOVATION};
 
-const LED_COUNT: usize = if cfg!(feature = "launchpad-pro-mk3") {
-    128
-} else {
-    100
-};
+const LED_COUNT: usize = 100;
 const DEFAULT_TEMPO_BAR_TICKS: u32 = 2000;
 const MIN_TEMPO_BAR_TICKS: u32 = 8;
 const MIDI_CLOCKS_PER_BAR: u8 = 96;
@@ -159,25 +151,7 @@ pub fn set_palette(index: u8, velocity: u8) {
 
 #[inline(never)]
 pub fn set_palette_raw(index: u8, velocity: u8) {
-    #[cfg(feature = "rgb-color")]
-    let (r, g, b) = settings::with(|settings| match settings.palette {
-        0 => PALETTE_NOVATION.rgb(velocity),
-        1 => PALETTE_MAT1JACZYYY.rgb(velocity),
-        2 => PALETTE_MXOS.rgb(velocity),
-        3 => rg_palette_rgb(velocity),
-        4..=6 => {
-            let slot = (settings.palette - 4) as usize;
-            let velocity = (velocity as usize) & 0x7f;
-            (
-                settings.custom_palette[slot][0][velocity].min(63),
-                settings.custom_palette[slot][1][velocity].min(63),
-                settings.custom_palette[slot][2][velocity].min(63),
-            )
-        }
-        _ => PALETTE_NOVATION.rgb(velocity),
-    });
 
-    #[cfg(not(feature = "rgb-color"))]
     let (r, g, b) = rg_palette_rgb(velocity);
 
     update_base(index, LedColor::raw6(r, g, b));
@@ -190,10 +164,7 @@ pub fn novation(index: u8, velocity: u8) {
 
 #[inline(never)]
 pub fn novation_raw(index: u8, velocity: u8) {
-    #[cfg(feature = "rgb-color")]
-    let (r, g, b) = PALETTE_NOVATION.rgb(velocity);
 
-    #[cfg(not(feature = "rgb-color"))]
     let (r, g, b) = rg_palette_rgb(velocity);
 
     update_base(index, LedColor::raw6(r, g, b));
@@ -202,9 +173,6 @@ pub fn novation_raw(index: u8, velocity: u8) {
 
 /// Fixed DAW palette, independent of the Performance palette selection.
 pub fn novation_rgb(value: u8) -> [u8; 3] {
-    #[cfg(feature = "rgb-color")]
-    let (r, g, b) = PALETTE_NOVATION.rgb(value);
-    #[cfg(not(feature = "rgb-color"))]
     let (r, g, b) = rg_palette_rgb(value);
     [r, g, b]
 }

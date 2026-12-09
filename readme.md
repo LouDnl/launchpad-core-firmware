@@ -53,10 +53,10 @@ You are now in bootloader mode.
 You can flash the firmware using the `flash.py` tooling:
 
 ```shell
-python3 tools/flash.py build/core-launchpad-mini-mk1.syx
+python3 tools/flash.py --delay-ms 20 build/core-launchpad-mini-mk1.syx
 ```
 
-You should see a device named something like "Launchpad MIDI Bootloader" appear in your MIDI devices list. Select it and the script will flash the firmware to your Launchpad.
+You should see a MIDI port named like "Launchpad Mini MIDI 1" (ALSA client "Launchpad Mini") appear in your MIDI devices list. Select it and the script will flash the firmware to your Launchpad.
 
 After the flashing is complete, the Launchpad will automatically reboot into normal operating mode with your new firmware.
 

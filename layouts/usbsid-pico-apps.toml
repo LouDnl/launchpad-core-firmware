@@ -1,0 +1,152 @@
+# launchpad-remap layout for the USBSID-Pico apps, 3 pages:
+#   main  = USBSID-Pico firmware MIDI CCs (synth mode, app stopped)
+#   drums = SID SYNTH app CCs
+#   keys  = Cynthcart app CCs
+# On/off buttons send 127 (on) and 0 (off). All CCs except 117-119 go to the
+# C64 app while an app runs. side.1 to side.4 use channel_step/program_step,
+# which need firmware and GUI support that is not implemented yet.
+
+[device]
+match = "Launchpad Mini"
+
+[output]
+name = "Launchpad Remap"
+channel = 1
+feedback = true
+
+[behavior]
+start_page = "main"
+unmapped = "ignore"
+local_feedback = true
+default_color = "green"
+default_off_color = "off"
+middle_c_octave = 4
+
+[colors]
+dim = [1, 0]
+
+
+[global]
+"top.0" = { page = "main", color = "amber", off_color = "amber_low" }
+"top.1" = { page = "drums", color = "amber", off_color = "amber_low" }
+"top.2" = { page = "keys", color = "amber", off_color = "amber_low" }
+# CC 64 is unhandled by the firmware (no effect).
+"top.7" = { cc = 64, channel = 1, mode = "toggle", color = "yellow", off_color = "off" }
+"side.1" = { channel_step = 1, color = "lime", label = "Ch +" }
+"side.2" = { channel_step = -1, color = "lime", label = "Ch -" }
+"side.3" = { program_step = 1, color = "yellow", label = "Prog +" }
+"side.4" = { program_step = -1, color = "yellow", label = "Prog -" }
+"side.5" = { cc = 117, channel = 1, value = 127, off_value = 0, mode = "momentary", color = "green", off_color = "green_low", label = "App start" }
+"side.6" = { cc = 118, channel = 1, value = 127, off_value = 0, mode = "momentary", color = "red", off_color = "red_low", label = "App stop" }
+"side.7" = { cc = 119, channel = 1, value = 127, off_value = 0, mode = "momentary", color = "orange", off_color = "orange_low", label = "App restart" }
+
+[pages.main]
+"grid.0.0" = { cc = 20, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Noise" }
+"grid.0.1" = { cc = 21, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Pulse" }
+"grid.0.2" = { cc = 22, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Saw" }
+"grid.0.3" = { cc = 23, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Triangle" }
+"grid.0.4" = { cc = 24, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Test" }
+"grid.0.5" = { cc = 25, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Ring mod" }
+"grid.0.6" = { cc = 26, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Sync" }
+"grid.0.7" = { cc = 27, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Gate" }
+"grid.1.0" = { cc = 73, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Attack" }
+"grid.1.1" = { cc = 75, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Decay" }
+"grid.1.2" = { cc = 70, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Sustain" }
+"grid.1.3" = { cc = 72, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Release" }
+"grid.1.4" = { cc = 1, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "PWM" }
+"grid.1.5" = { cc = 28, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Pitch" }
+"grid.1.6" = { cc = 5, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Porta time" }
+"grid.1.7" = { cc = 7, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Volume" }
+"grid.2.0" = { cc = 74, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Cutoff" }
+"grid.2.1" = { cc = 71, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Resonance" }
+"grid.2.2" = { cc = 80, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "LP" }
+"grid.2.3" = { cc = 81, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "BP" }
+"grid.2.4" = { cc = 82, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "HP" }
+"grid.2.5" = { cc = 83, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Voice3 off" }
+"grid.3.0" = { cc = 16, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Filter V1" }
+"grid.3.1" = { cc = 17, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Filter V2" }
+"grid.3.2" = { cc = 18, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Filter V3" }
+"grid.3.3" = { cc = 19, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Filter ext" }
+"grid.3.4" = { cc = 93, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Unison" }
+"grid.3.5" = { cc = 94, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Detune" }
+"grid.4.0" = { cc = 102, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO1 wave" }
+"grid.4.1" = { cc = 76, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO1 rate" }
+"grid.4.2" = { cc = 77, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO1 depth" }
+"grid.4.3" = { cc = 103, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO1 dest" }
+"grid.4.4" = { cc = 89, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO2 wave" }
+"grid.4.5" = { cc = 14, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO2 rate" }
+"grid.4.6" = { cc = 15, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO2 depth" }
+"grid.4.7" = { cc = 90, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "LFO2 dest" }
+"grid.5.0" = { cc = 112, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Arp on" }
+"grid.5.1" = { cc = 113, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Arp mode" }
+"grid.5.2" = { cc = 114, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Arp rate" }
+"grid.5.3" = { cc = 115, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Arp oct" }
+"grid.5.4" = { cc = 116, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Arp table" }
+"grid.5.5" = { cc = 29, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Auto gate" }
+"grid.5.6" = { cc = 30, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Velocity mode" }
+"grid.5.7" = { cc = 111, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "SID poly" }
+"grid.6.0" = { cc = 104, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "SID1" }
+"grid.6.1" = { cc = 105, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "SID2" }
+"grid.6.2" = { cc = 106, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "SID3" }
+"grid.6.3" = { cc = 107, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "SID4" }
+"grid.6.4" = { cc = 108, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "Voice1" }
+"grid.6.5" = { cc = 109, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "Voice2" }
+"grid.6.6" = { cc = 110, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "Voice3" }
+"grid.6.7" = { cc = 31, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red_mid", off_color = [1, 0], label = "FM OPL" }
+"grid.7.0" = { cc = 126, channel = 1, value = 127, off_value = 0, mode = "momentary", color = [3, 1], off_color = [1, 0], label = "Mono" }
+"grid.7.1" = { cc = 127, channel = 1, value = 127, off_value = 0, mode = "momentary", color = [3, 1], off_color = [1, 0], label = "Poly" }
+"grid.7.5" = { cc = 121, channel = 1, value = 127, off_value = 0, mode = "momentary", color = [3, 1], off_color = [1, 0], label = "All notes off" }
+"grid.7.6" = { cc = 120, channel = 1, value = 127, off_value = 0, mode = "momentary", color = [3, 1], off_color = [1, 0], label = "Sound off" }
+"grid.7.7" = { cc = 123, channel = 1, value = 127, off_value = 0, mode = "momentary", color = [3, 1], off_color = [1, 0], label = "Notes off" }
+
+# CC 22 is shared by mode/octplus/arpplus.
+[pages.drums]
+"grid.0.0" = { cc = 28, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Wave" }
+"grid.0.1" = { cc = 102, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Width" }
+"grid.0.2" = { cc = 25, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Ring" }
+"grid.0.3" = { cc = 26, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Sync" }
+"grid.0.4" = { cc = 27, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Click" }
+"grid.0.5" = { cc = 22, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Mode" }
+"grid.0.6" = { cc = 23, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Arp dir" }
+"grid.0.7" = { cc = 31, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Speed" }
+"grid.1.0" = { cc = 73, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Attack" }
+"grid.1.1" = { cc = 75, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Decay" }
+"grid.1.2" = { cc = 70, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Sustain" }
+"grid.1.3" = { cc = 72, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Release" }
+"grid.1.4" = { cc = 87, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Env retrig" }
+"grid.1.5" = { cc = 30, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Porta" }
+"grid.2.0" = { cc = 74, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Cutoff" }
+"grid.2.1" = { cc = 71, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Reso" }
+"grid.2.2" = { cc = 85, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Flt mode" }
+"grid.2.3" = { cc = 82, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Flt rate" }
+"grid.2.4" = { cc = 83, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Flt cycle" }
+"grid.2.5" = { cc = 86, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Flt retrig" }
+"grid.3.0" = { cc = 81, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Vib on" }
+"grid.3.1" = { cc = 76, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Vib rate" }
+"grid.3.2" = { cc = 77, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Vib depth" }
+"grid.3.3" = { cc = 78, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Vib delay" }
+"grid.3.4" = { cc = 79, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Vib type" }
+"grid.3.5" = { cc = 80, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Vib retrig" }
+"grid.3.6" = { cc = 1, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Mod wheel" }
+"grid.4.0" = { cc = 107, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "PWM on" }
+"grid.4.1" = { cc = 103, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "PWM rate" }
+"grid.4.2" = { cc = 104, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "PWM depth" }
+"grid.4.3" = { cc = 105, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "PWM cycle" }
+"grid.4.4" = { cc = 106, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "PWM retrig" }
+"grid.5.0" = { cc = 15, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Trem on" }
+"grid.5.1" = { cc = 14, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "lime", off_color = [0, 1], label = "Trem rate" }
+
+[pages.keys]
+"grid.0.0" = { cc = 7, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Volume" }
+"grid.0.1" = { cc = 2, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "Mode" }
+"grid.0.2" = { cc = 3, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "red", off_color = "red_low", label = "FX mode" }
+"grid.1.0" = { cc = 1, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Cutoff" }
+"grid.1.1" = { cc = 0, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "amber", off_color = "amber_low", label = "Resonance" }
+"grid.2.0" = { cc = 4, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Attack" }
+"grid.2.1" = { cc = 5, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Release" }
+"grid.2.2" = { cc = 6, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "green", off_color = "green_low", label = "Pulse width" }
+"grid.3.0" = { cc = 8, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Trem depth" }
+"grid.3.1" = { cc = 9, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "orange", off_color = "orange_low", label = "Trem speed" }
+"grid.4.0" = { cc = 13, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "Osc all" }
+"grid.4.1" = { cc = 14, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "Osc 2" }
+"grid.4.2" = { cc = 15, channel = 1, value = 127, off_value = 0, mode = "toggle", color = "yellow", off_color = [1, 2], label = "Osc 3" }

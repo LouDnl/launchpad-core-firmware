@@ -78,49 +78,10 @@ struct DeviceCfg {
     objcopy_pad_to: Option<&'static str>,
 }
 
-const ALL_DEVICES: &[&str] = &["lpx", "mini", "minimk1", "lps", "mk2", "lpp", "lppmk3"];
+const ALL_DEVICES: &[&str] = &["minimk1"];
 
 fn device_cfg(name: &str) -> Option<DeviceCfg> {
     match name {
-        "lpx" => Some(DeviceCfg {
-            device: "lpx",
-            model_name: "Launchpad X",
-            feature: "launchpad-x",
-            target_triple: "thumbv7em-none-eabihf",
-            identity_family: [0x03, 0x01],
-            syx_product: "/x",
-            updater_family_id: Some(0x02),
-            updater_product_id: 0x0c,
-            default_version: "351",
-            artifact_stem: "core-launchpad-x",
-            objcopy_pad_to: None,
-        }),
-        "mini" => Some(DeviceCfg {
-            device: "mini",
-            model_name: "Launchpad Mini MK3",
-            feature: "launchpad-mini-mk3",
-            target_triple: "thumbv7em-none-eabihf",
-            identity_family: [0x13, 0x01],
-            syx_product: "/minimk3",
-            updater_family_id: Some(0x02),
-            updater_product_id: 0x0d,
-            default_version: "407",
-            artifact_stem: "core-launchpad-mini-mk3",
-            objcopy_pad_to: None,
-        }),
-        "lps" | "launchpad-s" => Some(DeviceCfg {
-            device: "lps",
-            model_name: "Launchpad S",
-            feature: "launchpad-s",
-            target_triple: "thumbv7m-none-eabi",
-            identity_family: [0x20, 0x00],
-            syx_product: "/lps",
-            updater_family_id: None,
-            updater_product_id: 0x20,
-            default_version: "999",
-            artifact_stem: "core-launchpad-s",
-            objcopy_pad_to: None,
-        }),
         "minimk1" => Some(DeviceCfg {
             device: "minimk1",
             model_name: "Launchpad Mini MK1",
@@ -133,45 +94,6 @@ fn device_cfg(name: &str) -> Option<DeviceCfg> {
             default_version: "999",
             artifact_stem: "core-launchpad-mini-mk1",
             objcopy_pad_to: None,
-        }),
-        "mk2" => Some(DeviceCfg {
-            device: "mk2",
-            model_name: "Launchpad MK2",
-            feature: "launchpad-mk2",
-            target_triple: "thumbv7m-none-eabi",
-            identity_family: [0x69, 0x00],
-            syx_product: "/mk2",
-            updater_family_id: Some(0x00),
-            updater_product_id: 0x69,
-            default_version: "999",
-            artifact_stem: "core-launchpad-mk2",
-            objcopy_pad_to: None,
-        }),
-        "lpp" | "pro" => Some(DeviceCfg {
-            device: "lpp",
-            model_name: "Launchpad Pro",
-            feature: "launchpad-pro",
-            target_triple: "thumbv7m-none-eabi",
-            identity_family: [0x51, 0x00],
-            syx_product: "/lpp",
-            updater_family_id: Some(0x00),
-            updater_product_id: 0x51,
-            default_version: "154",
-            artifact_stem: "core-launchpad-pro",
-            objcopy_pad_to: None,
-        }),
-        "lppmk3" | "pro-mk3" => Some(DeviceCfg {
-            device: "lppmk3",
-            model_name: "Launchpad Pro MK3",
-            feature: "launchpad-pro-mk3",
-            target_triple: "thumbv7em-none-eabihf",
-            identity_family: [0x23, 0x01],
-            syx_product: "/lppmk3",
-            updater_family_id: Some(0x02),
-            updater_product_id: 0x0e,
-            default_version: "999",
-            artifact_stem: "core-launchpad-pro-mk3",
-            objcopy_pad_to: Some("0x08080000"),
         }),
         _ => None,
     }
@@ -189,7 +111,7 @@ fn run(cmd: &str, args: &[&str], cwd: &Path) -> Result<(), Box<dyn Error>> {
 fn parse_package_args(args: &[String]) -> Result<(String, Option<String>, bool), Box<dyn Error>> {
     if args.len() < 2 {
         return Err(
-            "usage: cargo xtask package <lpx|mini|minimk1|lps|mk2|lpp|lppmk3> [--version <hex3>] [--release]"
+            "usage: cargo xtask package <minimk1> [--version <hex3>] [--release]"
                 .into(),
         );
     }
@@ -565,8 +487,8 @@ fn package(
     release: bool,
 ) -> Result<(), Box<dyn Error>> {
     let cfg = device_cfg(device)
-        .ok_or("device must be one of: lppmk3, lpx, mini, lpp, mk2, lps, minimk1")?;
-    let release = release || cfg.device == "mk2" || cfg.device == "minimk1";
+        .ok_or("device must be: minimk1")?;
+    let release = release || cfg.device == "minimk1";
     let env_version = env::var("FW_VERSION").ok();
     let version = version
         .or(env_version.as_deref())

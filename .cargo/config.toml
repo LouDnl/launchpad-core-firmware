@@ -1,9 +1,3 @@
 [alias]
-lpx = "run -p xtask -- package lpx --release"
-mini = "run -p xtask -- package mini --release"
 minimk1 = "run -p xtask -- package minimk1 --release"
-lps = "run -p xtask -- package lps --release"
-mk2 = "run -p xtask -- package mk2 --release"
-lpp = "run -p xtask -- package lpp --release"
-lppmk3 = "run -p xtask -- package lppmk3 --release"
 all = "run -p xtask -- all"

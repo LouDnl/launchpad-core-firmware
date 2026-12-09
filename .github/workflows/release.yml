@@ -26,7 +26,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.94.1"
-          targets: thumbv7em-none-eabihf,thumbv7m-none-eabi
+          targets: thumbv7m-none-eabi
           components: rust-src,llvm-tools
 
       - name: Cache cargo registry and target

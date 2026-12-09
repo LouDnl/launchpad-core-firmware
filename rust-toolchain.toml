@@ -1,3 +1,4 @@
 [toolchain]
-targets = ["thumbv7em-none-eabihf", "thumbv7m-none-eabi"]
+channel = "1.94.1"
+targets = ["thumbv7m-none-eabi"]
 components = ["rust-src"]
